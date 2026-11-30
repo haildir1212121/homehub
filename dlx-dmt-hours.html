@@ -530,9 +530,15 @@ function renderSync() {
   }
   for (const r of rows) {
     if (r.ok === false) {
-      warns.push(r.last_ok_at
-        ? `The last ${name(r)}QuickBooks Time sync failed (${ago(r.last_run_at)}): ${r.message || 'unknown error'}. Showing ${name(r)}data from ${ago(r.last_ok_at)}.`
-        : `${name(r)}QuickBooks Time sync is failing: ${r.message || 'unknown error'}`);
+      const since = r.last_ok_at ? ` Showing ${name(r)}data from ${ago(r.last_ok_at)}.` : '';
+      if (/^reconnect_required/.test(r.message || '') || /refresh_token is invalid/i.test(r.message || '')) {
+        // Expired connection: say what to do, not the raw error.
+        warns.push(`${(r.label || r.company)}'s QuickBooks Time connection has expired and needs reconnecting — send that company's QuickBooks Time admin a new invite link.${since}`);
+      } else {
+        warns.push(r.last_ok_at
+          ? `The last ${name(r)}QuickBooks Time sync failed (${ago(r.last_run_at)}): ${r.message || 'unknown error'}.${since}`
+          : `${name(r)}QuickBooks Time sync is failing: ${r.message || 'unknown error'}`);
+      }
       color = 'bg-red-500';
     } else if (r.last_ok_at && (Date.now() - Date.parse(r.last_ok_at)) / 60000 > STALE_SYNC_MIN) {
       warns.push(`${name(r)}QuickBooks Time hasn't synced for ${ago(r.last_ok_at).replace(' ago', '')}. Numbers may be out of date — check the sync worker.`);
