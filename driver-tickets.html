@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Driver Tickets — DMT / DLX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* VOICE  Homehub / DLX DMT: terse, operational, a dispatch console
+   IDEA   a ticket window: pick the driver, tear off tickets for a flyer reason, the quarter tally updates
+   PICTURE the quarter leaderboard as HTML bar rows beside the entry form
+   COLOUR warm canvas, black spine and active pill, terracotta accent for tickets
+   TYPE   Inter Tight display, Inter UI, JetBrains Mono data
+   LAYOUT fixed 240px sidebar with Back to hub; main = ledger, then form | leaderboard, then log */
+:root{color-scheme:light;--ink:#000;--body:#1a1a1a;--canvas:#faf9f8;--surface:#fff;--sunk:#f9fafb;--line:#e5e7eb;--soft:#f3f4f6;--muted:#6b7280;--meta:#9ca3af;--accent:#D97757;--accent-soft:#fbeee8;--pill:#000;--on-pill:#fff;--hover:#f9fafb;
+  --ok-bg:#ecfdf5;--ok:#047857;--warn-bg:#fffbeb;--warn:#b45309;--bad-bg:#fef2f2;--bad:#b91c1c;
+  --fd:'Inter Tight','Inter',sans-serif;--fu:'Inter',system-ui,sans-serif;--fm:'JetBrains Mono',ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#fafafa;--body:#e5e5e5;--canvas:#111110;--surface:#1a1a19;--sunk:#151514;--line:#2e2e2c;--soft:#242422;--muted:#a1a1aa;--meta:#71717a;--accent-soft:#3a2219;--pill:#fafafa;--on-pill:#000;--hover:#222220;--ok-bg:#052e1f;--ok:#6ee7b7;--warn-bg:#2d1f05;--warn:#fcd34d;--bad-bg:#2d0b0b;--bad:#fca5a5}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#fafafa;--body:#e5e5e5;--canvas:#111110;--surface:#1a1a19;--sunk:#151514;--line:#2e2e2c;--soft:#242422;--muted:#a1a1aa;--meta:#71717a;--accent-soft:#3a2219;--pill:#fafafa;--on-pill:#000;--hover:#222220;--ok-bg:#052e1f;--ok:#6ee7b7;--warn-bg:#2d1f05;--warn:#fcd34d;--bad-bg:#2d0b0b;--bad:#fca5a5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--canvas);color:var(--body);font:14px/1.55 var(--fu);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.eyebrow{font:500 10px/14px var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--meta)}
+.mono{font-family:var(--fm)}
+/* sidebar */
+.side{position:fixed;inset:0 auto 0 0;width:240px;background:var(--surface);border-right:1px solid var(--line);box-shadow:1px 0 3px rgba(0,0,0,.02);display:flex;flex-direction:column;z-index:20;padding-top:env(safe-area-inset-top,0px)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 20px;height:64px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.mark{width:28px;height:28px;border-radius:4px;background:var(--pill);color:var(--on-pill);display:grid;place-items:center;font:700 16px var(--fd);flex:none}
+.brand b{font:600 15px var(--fd);color:var(--ink);letter-spacing:-.01em}
+.nav{display:flex;flex-direction:column;gap:2px;padding:0 12px 12px}
+.nav .eyebrow{padding:12px 8px 4px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px;border-radius:6px;font:500 13px/16px var(--fu);color:var(--muted);text-decoration:none}
+.nav a i{font-size:17px;opacity:.75}
+.nav a:hover{background:var(--hover);color:var(--ink)}
+.nav a[aria-current="page"]{background:var(--soft);color:var(--ink)}
+.nav a[aria-current="page"] i{opacity:1}
+.side-foot{margin-top:auto;padding:16px;border-top:1px solid var(--soft);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:#059669;flex:none}
+.dot.off{background:var(--meta)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 13px var(--fu);text-decoration:none;cursor:pointer;white-space:nowrap;transition:background .1s}
+.btn:hover{background:var(--hover)}.btn:active{transform:scale(.99)}
+.btn.primary{background:var(--pill);color:var(--on-pill);border-color:var(--pill)}
+.btn.primary:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.danger{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hubbtn{margin:0 12px 4px}
+/* main */
+.main{margin-left:240px}
+.topbar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--canvas) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.topbar-in{height:56px;display:flex;align-items:center;gap:12px;padding:0 max(28px,env(safe-area-inset-right,0px)) 0 28px}
+.crumb{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crumb b{color:var(--ink);font-weight:600}
+.crumb span.s{color:var(--line);margin:0 4px}
+.mob{display:none}
+.wrap{max-width:1240px;padding:24px 28px 64px}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.head h1{font:600 clamp(30px,4vw,40px)/1.05 var(--fd);letter-spacing:-.02em;color:var(--ink);margin:6px 0 0}
+.head .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:2px;gap:2px}
+.seg button{height:30px;padding:0 12px;border:0;border-radius:4px;background:transparent;font:500 12.5px var(--fu);color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--pill);color:var(--on-pill)}
+.headctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select.q{height:34px;padding:0 30px 0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:500 12.5px var(--fm)}
+.ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:var(--surface);border-radius:8px;overflow:hidden;margin-bottom:20px}
+.ledger>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 18px}
+.ledger .num{font:600 clamp(24px,3vw,32px)/1.05 var(--fd);letter-spacing:-.02em;color:var(--ink);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ledger .num.acc{color:var(--accent)}
+.ledger .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.02);margin-bottom:20px;overflow:hidden}
+.card-h{padding:14px 20px;border-bottom:1px solid var(--soft);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card-h .t{font:600 16px var(--fd);color:var(--ink);letter-spacing:-.01em}
+.bar{width:4px;height:22px;border-radius:2px;background:var(--ink);flex:none}
+.bar.acc{background:var(--accent)}.bar.lo{background:var(--line)}
+.card-b{padding:18px 20px}
+.step{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.step .n{font:600 11px var(--fm);color:var(--meta)}
+.step .l{font:600 13px var(--fu);color:var(--ink)}
+.block{margin-bottom:20px}
+/* driver picker */
+.search{position:relative}
+.search i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--meta)}
+.search input{width:100%;height:40px;padding:0 12px 0 32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:16px}
+.search input:focus{border-color:var(--ink);outline:none}
+.drivers{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:168px;overflow-y:auto;padding:2px}
+.dchip{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;cursor:pointer;white-space:nowrap}
+.dchip:hover{border-color:var(--ink)}
+.dchip[aria-pressed="true"]{background:var(--pill);color:var(--on-pill);border-color:var(--pill)}
+.dchip .c{font:500 11px var(--fm);color:var(--accent);margin-left:4px}
+.dchip[aria-pressed="true"] .c{color:inherit;opacity:.7}
+/* reasons */
+.cat{margin-top:12px}
+.cat:first-child{margin-top:0}
+.cat .eyebrow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.reasons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.reason{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer;min-height:48px}
+.reason:hover{border-color:var(--ink)}
+.reason[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sunk)}
+.reason .rt{flex:1;font-size:13px;line-height:1.3;color:var(--ink)}
+.tk{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:4px;background:var(--accent-soft);color:var(--accent);font:600 11.5px var(--fm);white-space:nowrap;flex:none}
+.tk.neg{background:var(--bad-bg);color:var(--bad)}
+.tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;border:1px solid var(--line);font:600 9px var(--fm);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.p2{display:none}
+.show-p2 .p2{display:block}
+.toggle{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted);cursor:pointer}
+.toggle input{width:16px;height:16px;accent-color:var(--ink)}
+.row2{display:grid;grid-template-columns:110px 150px minmax(0,1fr);gap:10px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font:500 12px var(--fu);color:var(--muted)}
+.fld input{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:16px;width:100%}
+.fld input:focus{border-color:var(--ink);outline:none}
+.custom{display:none;grid-template-columns:minmax(0,1fr) 110px;gap:10px;margin-top:10px}
+.custom.on{display:grid}
+.summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--soft);background:var(--sunk)}
+.summary .what{flex:1;font-size:13px;color:var(--muted)}
+.summary .what b{color:var(--ink)}
+.warn{display:none;margin:0 20px 14px;padding:8px 12px;border-radius:6px;background:var(--warn-bg);color:var(--warn);font-size:12.5px}
+.warn.on{display:block}
+/* leaderboard */
+.lb{display:grid;gap:6px;max-height:620px;overflow-y:auto;padding-right:4px}
+.lrow{display:grid;grid-template-columns:22px minmax(0,130px) minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:13px;cursor:pointer;border-radius:4px;padding:2px 4px}
+.lrow:hover{background:var(--hover)}
+.lrow .r{font:500 11px var(--fm);color:var(--meta);text-align:right}
+.lrow .nm{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow.top .nm{font-weight:600}
+.lrow .fill{height:14px;border-radius:3px;background:var(--line)}
+.lrow.top .fill{background:var(--accent)}
+.lrow .v{font:600 12px var(--fm);color:var(--ink);text-align:right}
+.empty{padding:28px 8px;text-align:center;color:var(--muted);font-size:13px}
+.empty b{display:block;color:var(--ink);font:600 15px var(--fd);margin-bottom:2px}
+/* log */
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th{background:var(--sunk);border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;font:500 9.5px var(--fm);letter-spacing:.12em;text-transform:uppercase;color:var(--meta);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--soft);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.k{font-weight:600;color:var(--ink);white-space:nowrap}
+td.d{font-family:var(--fm);font-size:12px;white-space:nowrap;color:var(--muted)}
+td.note{color:var(--muted);max-width:240px}
+.logtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.logtools input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px;width:180px}
+.banner{display:none;margin-bottom:16px;padding:10px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);font-size:13px;color:var(--muted)}
+.banner.on{display:flex;gap:8px;align-items:center}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--pill);color:var(--on-pill);padding:9px 14px;border-radius:6px;font-size:12.5px;z-index:50;opacity:0;transition:opacity .15s;pointer-events:none}
+.toast.on{opacity:1}
+.foot{color:var(--muted);font-size:12px;margin-top:4px}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+  .side{display:none}.main{margin-left:0}.mob{display:inline-flex}
+  .topbar-in{padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+  .wrap{padding:20px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+  .ledger{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .reasons{grid-template-columns:minmax(0,1fr)}
+  .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .row2 .fld:last-child{grid-column:1/-1}
+  .crumb{display:none}
+  .lrow{grid-template-columns:20px minmax(0,96px) minmax(0,1fr) 32px}
+  .logtools{margin-left:0;width:100%}.logtools input{flex:1;width:auto}
+  table.stk thead{display:none}
+  table.stk tr{display:grid;padding:8px 0;border-bottom:1px solid var(--soft)}
+  table.stk td{border:0;padding:3px 12px 3px 7.5em;position:relative;white-space:normal;max-width:none}
+  table.stk td::before{content:attr(data-l);position:absolute;left:12px;width:6.5em;font:500 9.5px var(--fm);letter-spacing:.1em;text-transform:uppercase;color:var(--meta);padding-top:3px}
+}
+@media(prefers-reduced-motion:no-preference){.lrow .fill{transition:width .35s ease-out}}
+</style>
+</head>
+<body>
+
+<aside class="side" aria-label="Homehub navigation">
+  <div class="brand"><span class="mark"><i class="ph-bold ph-ticket"></i></span><b>Driver Tickets</b></div>
+  <a href="/" class="btn hubbtn"><i class="ph-bold ph-arrow-left"></i>Back to hub</a>
+  <nav class="nav">
+    <span class="eyebrow">Driver rewards</span>
+    <a href="#" aria-current="page"><i class="ph-bold ph-ticket"></i>Add tickets</a>
+    <a href="#board"><i class="ph-bold ph-ranking"></i>Quarter standings</a>
+    <a href="#log"><i class="ph-bold ph-list-bullets"></i>Ticket log</a>
+    <span class="eyebrow">Fleet</span>
+    <a href="/repair-tracker.html"><i class="ph-bold ph-wrench"></i>Repair tracker</a>
+  </nav>
+  <div class="side-foot"><span class="dot off" id="sdot"></span><span id="sline">Connecting…</span></div>
+</aside>
+
+<div class="main">
+  <header class="topbar"><div class="topbar-in">
+    <a href="/" class="btn mob"><i class="ph-bold ph-arrow-left"></i>Back to hub</a>
+    <div class="crumb"><span>Drivers</span><span class="s">/</span><span>Rewards program</span><span class="s">/</span><b>Add tickets</b></div>
+    <div style="flex:1"></div>
+    <span class="eyebrow" id="who"></span>
+  </div></header>
+
+  <main class="wrap">
+    <div class="head">
+      <div>
+        <div class="eyebrow" id="headEyebrow">Drivers · Excellence rewards · Phase 1</div>
+        <h1>Driver tickets.</h1>
+      </div>
+      <div class="sp"></div>
+      <div class="headctl"><div class="seg" id="coSeg" role="group" aria-label="Company"><button type="button" data-co="DLX" aria-pressed="false">Deluxe Taxi</button><button type="button" data-co="DMT" aria-pressed="false">Direct Medical</button></div>
+      <select class="q" id="quarter" aria-label="Quarter"></select></div>
+    </div>
+
+    <div class="banner" id="banner"><i class="ph-bold ph-warning"></i><span id="bannerText"></span></div>
+
+    <div class="ledger" id="stats"></div>
+
+    <div class="grid">
+      <section class="card" id="entry">
+        <div class="card-h"><span class="bar acc"></span><span class="t">Add tickets</span><div style="flex:1"></div><span class="eyebrow">Flyer + calculator values</span></div>
+        <div class="card-b">
+          <div class="block">
+            <div class="step"><span class="n">01</span><span class="l">Driver</span></div>
+            <div class="search"><i class="ph ph-magnifying-glass"></i><input id="dsearch" type="search" placeholder="Search drivers" autocomplete="off"></div>
+            <div class="drivers" id="drivers" role="group" aria-label="Drivers"></div>
+          </div>
+          <div class="block" id="reasonBlock">
+            <div class="step"><span class="n">02</span><span class="l">Reason</span></div>
+            <div id="reasons"></div>
+            <label class="toggle"><input type="checkbox" id="showP2">Show Phase 2 reasons (not live yet)</label>
+            <div class="custom" id="customRow">
+              <div class="fld"><label for="customText">Custom reason</label><input id="customText" placeholder="What did they do?"></div>
+              <div class="fld"><label for="customTk">Tickets</label><input id="customTk" type="number" step="1" value="1"></div>
+            </div>
+          </div>
+          <div>
+            <div class="step"><span class="n">03</span><span class="l">Details</span></div>
+            <div class="row2">
+              <div class="fld"><label for="qty">Times earned</label><input id="qty" type="number" min="1" max="20" step="1" value="1"></div>
+              <div class="fld"><label for="date">Date</label><input id="date" type="date"></div>
+              <div class="fld"><label for="note">Note (optional)</label><input id="note" placeholder="Unit #, rider, shift…" maxlength="200"></div>
+            </div>
+          </div>
+        </div>
+        <div class="warn" id="dupWarn"></div>
+        <div class="summary">
+          <div class="what" id="what">Pick a driver and a reason.</div>
+          <button class="btn ghost" id="clear" type="button">Clear</button>
+          <button class="btn primary" id="add" type="button" disabled><i class="ph-bold ph-ticket"></i>Add tickets</button>
+        </div>
+      </section>
+
+      <section class="card" id="board">
+        <div class="card-h"><span class="bar"></span><span class="t" id="boardTitle">Quarter standings</span><div style="flex:1"></div><span class="eyebrow" id="boardSub"></span></div>
+        <div class="card-b"><div class="lb" id="lb"></div></div>
+      </section>
+    </div>
+
+    <section class="card" id="log">
+      <div class="card-h"><span class="bar lo"></span><span class="t">Ticket log</span>
+        <div class="logtools"><input id="logq" type="search" placeholder="Filter by driver or reason"></div>
+      </div>
+      <div class="tbl"><table class="stk"><thead><tr><th>Date</th><th>Driver</th><th>Reason</th><th>Tickets</th><th>Note</th><th>Added by</th><th></th></tr></thead><tbody id="logRows"></tbody></table></div>
+    </section>
+    <div class="foot">Driver lists from the DLX and DMT Lytx calculators · Deluxe Taxi and Direct Medical are ranked separately · each ticket is one entry into the end-of-quarter drawing.</div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let DRIVERS = {DLX:[], DMT:[]};
+const COS = {DLX:'Deluxe Taxi', DMT:'Direct Medical Transport'};
+
+// once:true = should only be earned once per quarter (warns on a repeat)
+const CATS = [
+  {id:'clean', name:'Vehicle cleanliness', icon:'ph-sparkle', reasons:[
+    {id:'clean-pass', t:'Passes random cleanliness inspection', n:3},
+    {id:'clean-spotless', t:'Spotless vehicle inspection', n:2},
+    {id:'clean-equip', t:'Zero equipment issues due to neglect', n:2, once:true}]},
+  {id:'attend', name:'Attendance', icon:'ph-clock', reasons:[
+    {id:'att-perfect', t:'Perfect attendance for the quarter', n:5, once:true},
+    {id:'att-nocall', t:'No call-outs', n:3, once:true},
+    {id:'att-cover', t:"Covers another driver's shift", n:2}]},
+  {id:'safety', name:'Safety & compliance', icon:'ph-shield-check', reasons:[
+    {id:'saf-noacc', t:'No preventable accidents', n:5, once:true},
+    {id:'saf-cert', t:'100% required certifications current', n:2, once:true}]},
+  {id:'calc', name:'Customer & Lytx (calculator)', icon:'ph-calculator', reasons:[
+    {id:'calc-compliment', t:'Customer compliment', n:1},
+    {id:'calc-commend', t:'Written customer commendation', n:2},
+    {id:'calc-golden', t:'Management "Golden Ticket"', n:1},
+    {id:'calc-noacc-mo', t:'No preventable accidents (monthly)', n:1},
+    {id:'calc-lytx-good', t:'Lytx events under 10', n:1, once:true},
+    {id:'calc-lytx-bad', t:'Lytx events 10 or more', n:-1, once:true},
+    {id:'calc-complaint', t:'Customer complaint', n:-1}]},
+  {id:'team', name:'Teamwork', icon:'ph-handshake', p2:true, reasons:[
+    {id:'tm-train', t:'Assists new driver with training', n:2},
+    {id:'tm-report', t:'Identifies and reports a safety concern', n:2},
+    {id:'tm-peer', t:'Positive peer nomination', n:2}]},
+  {id:'instant', name:'Instant recognition', icon:'ph-hand-heart', p2:true, reasons:[
+    {id:'ir-card', t:'"Caught Doing Great" card', n:1}]},
+  {id:'other', name:'Other', icon:'ph-pencil-simple', reasons:[
+    {id:'custom', t:'Custom reason', n:null}]},
+];
+const REASONS = {}; CATS.forEach(c => c.reasons.forEach(r => REASONS[r.id] = {...r, cat:c.name}));
+
+// quarters
+const qOf = d => { const x = new Date(d + 'T12:00:00'); return x.getFullYear() + '-Q' + (Math.floor(x.getMonth()/3)+1); };
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const qLabel = q => q.replace('-', ' · ').replace('Q','Q');
+const curQ = qOf(today());
+
+let entries = [];          // all ticket docs
+const SUPABASE_URL = 'https://mdutrtmdjodabggirntb.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kdXRydG1kam9kYWJnZ2lybnRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5MDk3MzQsImV4cCI6MjA5MDQ4NTczNH0.GlrbsjnkBSwhnguBQUCb418NxvRO02PhXhBJZ69xTi4';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let db = null, myName = '';
+let sel = {driver:null, reason:null};
+let quarter = curQ;
+let company = 'DLX';
+try { const c = localStorage.getItem('dlx_tickets_co'); if (COS[c]) company = c; } catch(_){}
+const coEntries = () => entries.filter(e => e.company === company);
+
+// ---------- render: pickers ----------
+const tallyFor = q => { const t = {}; coEntries().filter(e => e.quarter === q).forEach(e => t[e.driver] = (t[e.driver]||0) + e.total); return t; };
+
+function renderDrivers(){
+  const q = $('dsearch').value.trim().toLowerCase();
+  const tally = tallyFor(quarter);
+  const list = DRIVERS[company].filter(d => !q || d.toLowerCase().includes(q));
+  $('drivers').innerHTML = list.length ? list.map(d => `<button type="button" class="dchip" data-d="${esc(d)}" aria-pressed="${sel.driver===d}">${esc(d)}${tally[d] ? `<span class="c">${tally[d]}</span>` : ''}</button>`).join('')
+    : `<span class="eyebrow" style="padding:8px 4px">No driver matches "${esc(q)}"</span>${db && q.length > 2 ? `<button type="button" class="btn" id="addDriver"><i class="ph-bold ph-plus"></i>Add "${esc($('dsearch').value.trim())}" to ${esc(COS[company])}</button>` : ''}`;
+}
+function renderReasons(){
+  $('reasons').innerHTML = CATS.map(c => `<div class="cat${c.p2 ? ' p2' : ''}"><div class="eyebrow"><i class="ph-bold ${c.icon}"></i>${esc(c.name)}${c.p2 ? ' <span class="tag">Phase 2</span>' : ''}</div><div class="reasons">${
+    c.reasons.map(r => `<button type="button" class="reason" data-r="${r.id}" aria-pressed="${sel.reason===r.id}"><span class="rt">${esc(r.t)}</span>${r.n==null ? '<span class="tk">±</span>' : `<span class="tk${r.n<0?' neg':''}"><i class="ph-bold ph-ticket"></i>${r.n>0?r.n:'−'+Math.abs(r.n)}</span>`}</button>`).join('')
+  }</div></div>`).join('');
+  $('customRow').classList.toggle('on', sel.reason === 'custom');
+}
+function current(){
+  const r = REASONS[sel.reason]; if (!r) return null;
+  const qty = Math.max(1, Math.min(20, parseInt($('qty').value,10) || 1));
+  const per = r.id === 'custom' ? (parseInt($('customTk').value,10) || 0) : r.n;
+  const label = r.id === 'custom' ? $('customText').value.trim() : r.t;
+  return {r, qty, per, label, total: per*qty};
+}
+function renderSummary(){
+  const c = current();
+  const ok = sel.driver && c && c.label && c.per !== 0 && $('date').value;
+  $('add').disabled = !ok || !db;
+  if (!sel.driver && !c) $('what').innerHTML = 'Pick a driver and a reason.';
+  else if (!sel.driver) $('what').innerHTML = 'Pick a driver.';
+  else if (!c) $('what').innerHTML = `<b>${esc(sel.driver)}</b> · pick a reason.`;
+  else $('what').innerHTML = `<b>${esc(sel.driver)}</b> · ${esc(c.label || 'custom reason')} · <b class="mono">${c.total > 0 ? '+' : ''}${c.total}</b> ticket${Math.abs(c.total)===1?'':'s'}${c.qty>1 ? ` (${c.per} × ${c.qty})` : ''}`;
+  // repeat warning for once-per-quarter reasons
+  const w = $('dupWarn');
+  if (sel.driver && c && c.r.once) {
+    const q = qOf($('date').value || today());
+    const prior = coEntries().find(e => e.driver === sel.driver && e.reasonId === c.r.id && e.quarter === q);
+    w.textContent = prior ? `${sel.driver} already got "${c.r.t}" in ${qLabel(q)} (${prior.date}). This is meant once per quarter.` : '';
+    w.classList.toggle('on', !!prior);
+  } else w.classList.remove('on');
+}
+
+// ---------- render: data views ----------
+function renderStats(){
+  const qs = coEntries().filter(e => e.quarter === quarter);
+  const tally = tallyFor(quarter);
+  const ranked = Object.entries(tally).sort((a,b) => b[1]-a[1]);
+  const tot = qs.reduce((t,e) => t+e.total, 0);
+  const wk = qs.filter(e => (Date.now() - new Date(e.date+'T12:00:00')) < 7*864e5).reduce((t,e) => t+e.total, 0);
+  $('stats').innerHTML = [
+    ['Tickets this quarter', tot, qLabel(quarter), true],
+    ['Drivers earning', ranked.filter(r => r[1] > 0).length, 'of ' + DRIVERS[company].length + ' on the list', false],
+    ['Last 7 days', wk, qs.length + ' entries this quarter', false],
+    (() => { const top = ranked.length ? ranked[0][1] : 0; const tied = ranked.filter(r => r[1] === top).length; return ['Leader', !ranked.length ? '—' : tied > 1 ? tied + ' tied' : ranked[0][0], ranked.length ? top + ' ticket' + (top === 1 ? '' : 's') + (tied > 1 ? ' each' : '') : 'no tickets yet', false]; })(),
+  ].map(([l,n,s,a]) => `<div><div class="eyebrow">${l}</div><div class="num${a?' acc':''}">${esc(n)}</div><div class="sub">${esc(s)}</div></div>`).join('');
+}
+function renderBoard(){
+  const tally = tallyFor(quarter);
+  const ranked = Object.entries(tally).filter(r => r[1] !== 0).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
+  $('boardTitle').textContent = COS[company] + ' · ' + qLabel(quarter);
+  $('boardSub').textContent = ranked.length ? ranked.length + ' drivers' : '';
+  if (!ranked.length) { $('lb').innerHTML = `<div class="empty"><b>No tickets yet.</b>Add the first one and the standings start here.</div>`; return; }
+  const max = Math.max(...ranked.map(r => r[1]), 1);
+  $('lb').innerHTML = ranked.map(([d,n]) => { const rk = 1 + ranked.filter(r => r[1] > n).length; return `<div class="lrow${rk<=5 && n>0?' top':''}" data-d="${esc(d)}" title="Select ${esc(d)}"><span class="r">${rk}</span><span class="nm">${esc(d)}</span><span><span class="fill" style="display:block;width:${Math.max(2, n/max*100)}%"></span></span><span class="v">${n}</span></div>`; }).join('');
+}
+function renderLog(){
+  const f = $('logq').value.trim().toLowerCase();
+  const rows = coEntries().filter(e => e.quarter === quarter && (!f || (e.driver + ' ' + e.reason).toLowerCase().includes(f)))
+    .sort((a,b) => (b.date + b.at).localeCompare(a.date + a.at));
+  if (!rows.length) { $('logRows').innerHTML = `<tr><td colspan="7"><div class="empty"><b>${f ? 'Nothing matches.' : 'Log is empty.'}</b>${f ? 'Try another name or reason.' : 'Tickets added for ' + qLabel(quarter) + ' show here.'}</div></td></tr>`; return; }
+  $('logRows').innerHTML = rows.map(e => `<tr>
+    <td class="d" data-l="Date">${esc(e.date)}</td>
+    <td class="k" data-l="Driver">${esc(e.driver)}</td>
+    <td data-l="Reason">${esc(e.reason)}${e.qty>1 ? ` <span class="mono" style="color:var(--meta)">×${esc(e.qty)}</span>` : ''}</td>
+    <td data-l="Tickets"><span class="tk${e.total<0?' neg':''}">${e.total>0?'+':''}${esc(e.total)}</span></td>
+    <td class="note" data-l="Note">${esc(e.note || '—')}</td>
+    <td data-l="Added by" style="color:var(--muted);white-space:nowrap">${esc(e.byName || (e.source === 'lytx' ? 'Lytx import' : '—'))}</td>
+    <td data-l="">${db ? `<button class="btn ghost" type="button" data-del="${esc(e.id)}" style="height:28px;padding:0 8px"><i class="ph-bold ph-trash"></i><span>Remove</span></button>` : ''}</td>
+  </tr>`).join('');
+}
+function renderQuarters(){
+  const qs = new Set([curQ, ...entries.map(e => e.quarter)]);
+  $('quarter').innerHTML = [...qs].sort().reverse().map(q => `<option value="${esc(q)}"${q===quarter?' selected':''}>${esc(qLabel(q))}${q===curQ?' (current)':''}</option>`).join('');
+}
+function renderCo(){ [...$('coSeg').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.co === company)); $('headEyebrow').textContent = COS[company] + ' · Excellence rewards · Phase 1'; }
+function renderData(){ renderCo(); renderQuarters(); renderStats(); renderBoard(); renderLog(); renderDrivers(); renderSummary(); }
+
+// ---------- events ----------
+$('drivers').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; sel.driver = sel.driver === b.dataset.d ? null : b.dataset.d; renderDrivers(); renderSummary(); });
+$('lb').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; sel.driver = b.dataset.d; $('dsearch').value = ''; renderDrivers(); renderSummary(); $('entry').scrollIntoView({behavior:'smooth', block:'start'}); });
+$('reasons').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; sel.reason = sel.reason === b.dataset.r ? null : b.dataset.r; renderReasons(); renderSummary(); if (sel.reason==='custom') $('customText').focus(); });
+$('dsearch').addEventListener('input', () => { renderDrivers(); });
+$('dsearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('drivers').querySelector('[data-d]'); if (b) { sel.driver = b.dataset.d; renderDrivers(); renderSummary(); } } });
+['qty','date','note','customText','customTk'].forEach(id => $(id).addEventListener('input', renderSummary));
+$('showP2').addEventListener('change', e => { $('reasonBlock').classList.toggle('show-p2', e.target.checked); try{localStorage.setItem('dlx_tickets_p2', e.target.checked?'1':'')}catch(_){} });
+$('coSeg').addEventListener('click', e => { const b = e.target.closest('[data-co]'); if (!b || b.dataset.co === company) return; company = b.dataset.co; sel.driver = null; try{localStorage.setItem('dlx_tickets_co', company)}catch(_){} renderData(); });
+$('quarter').addEventListener('change', e => { quarter = e.target.value; renderData(); });
+$('logq').addEventListener('input', renderLog);
+$('clear').addEventListener('click', resetForm);
+function resetForm(){ sel = {driver:null, reason:null}; $('qty').value = 1; $('note').value = ''; $('customText').value = ''; $('customTk').value = 1; $('dsearch').value=''; $('date').value = today(); renderDrivers(); renderReasons(); renderSummary(); }
+
+let tt; const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); };
+
+$('add').addEventListener('click', async () => {
+  const c = current(); if (!db || !sel.driver || !c) return;
+  const date = $('date').value || today();
+  const row = {company, driver: sel.driver, reason_id: c.r.id, reason: c.label, category: c.r.cat, per: c.per, qty: c.qty, total: c.total,
+    earned_on: date, quarter: qOf(date), note: $('note').value.trim().slice(0,200) || null, source: 'manual', created_by_name: myName || null};
+  $('add').disabled = true;
+  const { error } = await sb.from('reward_tickets').insert(row);
+  if (error) { toast('Could not save — ' + (error.message || 'try again')); renderSummary(); return; }
+  toast(`${row.total>0?'+':''}${row.total} for ${row.driver} (${company})`); resetForm(); loadTickets();
+});
+
+$('logRows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b || !db) return;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.classList.add('danger'); b.querySelector('span').textContent = 'Confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.classList.remove('danger'); b.querySelector('span').textContent = 'Remove'; } }, 3000); return; }
+  const { error } = await sb.from('reward_tickets').delete().eq('id', b.dataset.del);
+  if (error) { toast('Could not remove — ' + (error.message || 'try again')); return; }
+  toast('Entry removed'); loadTickets();
+});
+
+// ---------- boot ----------
+$('date').value = today();
+try { if (localStorage.getItem('dlx_tickets_p2')) { $('showP2').checked = true; $('reasonBlock').classList.add('show-p2'); } } catch(_){}
+renderReasons(); renderData();
+
+const setStatus = (live, text) => { $('sdot').classList.toggle('off', !live); $('sline').textContent = text; };
+const showBanner = t => { $('bannerText').textContent = t; $('banner').classList.add('on'); };
+
+async function fetchAll(table, cols, order){
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from(table).select(cols).order(order).range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+async function loadDrivers(){
+  const rows = await fetchAll('reward_drivers', 'company,name', 'name');
+  DRIVERS = {DLX:[], DMT:[]};
+  rows.forEach(r => { if (DRIVERS[r.company]) DRIVERS[r.company].push(String(r.name)); });
+}
+async function loadTickets(){
+  try {
+    const rows = await fetchAll('reward_tickets', 'id,company,driver,reason_id,reason,qty,total,earned_on,quarter,note,source,created_by_name,created_at', 'created_at');
+    entries = rows.map(v => ({id:String(v.id), company: COS[v.company] ? v.company : 'DMT', source:String(v.source||''), driver:String(v.driver||''), reasonId:String(v.reason_id||''), reason:String(v.reason||''), qty:Number(v.qty)||1, total:Number(v.total)||0, date:String(v.earned_on||''), quarter:String(v.quarter||''), note:String(v.note||''), byName:String(v.created_by_name||''), at:String(v.created_at||'')})).filter(e => e.driver && e.quarter);
+    $('banner').classList.remove('on'); setStatus(true, 'Live · Homehub database');
+    renderData();
+  } catch (err) { setStatus(false, 'Disconnected'); showBanner('Could not load tickets (' + (err?.message || 'error') + '). Reload to retry.'); }
+}
+$('drivers').addEventListener('click', async e => {
+  if (!e.target.closest('#addDriver')) return;
+  const name = $('dsearch').value.trim().replace(/\s+/g, ' ');
+  if (!name) return;
+  const { error } = await sb.from('reward_drivers').insert({company, name});
+  if (error) { toast('Could not add driver — ' + (error.message || 'try again')); return; }
+  await loadDrivers(); sel.driver = name; $('dsearch').value = ''; renderDrivers(); renderSummary(); toast(`${name} added to ${COS[company]}`);
+});
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { setStatus(false, 'Signed out'); showBanner('Sign in on the hub first, then come back to this page.'); return; }
+  db = true;
+  try {
+    const { data: prof } = await sb.from('profiles').select('full_name,email').eq('id', session.user.id).maybeSingle();
+    myName = prof?.full_name || prof?.email || session.user.email || '';
+    $('who').textContent = myName;
+  } catch(_){}
+  try { await loadDrivers(); } catch (err) { showBanner('Could not load the driver list (' + (err?.message || 'error') + ').'); }
+  await loadTickets();
+  let rt;
+  sb.channel('reward_tickets').on('postgres_changes', {event:'*', schema:'public', table:'reward_tickets'}, () => { clearTimeout(rt); rt = setTimeout(loadTickets, 400); }).subscribe();
+})();
+}
+</script>
+</body>
+</html>
