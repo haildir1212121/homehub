@@ -1,7 +1,7 @@
 -- Driver Excellence Rewards: ticket log and driver lists for DLX and DMT.
 create table if not exists public.reward_drivers (
   id uuid primary key default gen_random_uuid(),
-  company text not null check (company in ('DLX','DMT')),
+  company text not null check (company in ('DLX','DMT','WAV')),
   name text not null,
   active boolean not null default true,
   created_at timestamptz not null default now(),
@@ -11,7 +11,7 @@ comment on table public.reward_drivers is 'Driver list per company for the Drive
 
 create table if not exists public.reward_tickets (
   id uuid primary key default gen_random_uuid(),
-  company text not null check (company in ('DLX','DMT')),
+  company text not null check (company in ('DLX','DMT','WAV')),
   driver text not null,
   reason_id text,
   reason text not null,

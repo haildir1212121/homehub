@@ -62,6 +62,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:2px;gap:2px}
 .seg button{height:30px;padding:0 12px;border:0;border-radius:4px;background:transparent;font:500 12.5px var(--fu);color:var(--muted);cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--pill);color:var(--on-pill)}
+.seg button i.cd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+:root{--co-DLX:#D97757;--co-DMT:#4b5563;--co-WAV:#0d9488;--co:var(--co-DLX)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--co-DMT:#9ca3af;--co-WAV:#2dd4bf}}
+:root[data-theme="dark"]{--co-DMT:#9ca3af;--co-WAV:#2dd4bf}
 .headctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 select.q{height:34px;padding:0 30px 0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:500 12.5px var(--fm)}
 .ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:var(--surface);border-radius:8px;overflow:hidden;margin-bottom:20px}
@@ -127,7 +131,7 @@ select.q{height:34px;padding:0 30px 0 10px;border:1px solid var(--line);border-r
 .lrow .nm{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lrow.top .nm{font-weight:600}
 .lrow .fill{height:14px;border-radius:3px;background:var(--line)}
-.lrow.top .fill{background:var(--accent)}
+.lrow.top .fill{background:var(--co)}
 .lrow .v{font:600 12px var(--fm);color:var(--ink);text-align:right}
 .empty{padding:28px 8px;text-align:center;color:var(--muted);font-size:13px}
 .empty b{display:block;color:var(--ink);font:600 15px var(--fd);margin-bottom:2px}
@@ -200,7 +204,7 @@ td.note{color:var(--muted);max-width:240px}
         <h1>Driver tickets.</h1>
       </div>
       <div class="sp"></div>
-      <div class="headctl"><div class="seg" id="coSeg" role="group" aria-label="Company"><button type="button" data-co="DLX" aria-pressed="false">Deluxe Taxi</button><button type="button" data-co="DMT" aria-pressed="false">Direct Medical</button></div>
+      <div class="headctl"><div class="seg" id="coSeg" role="group" aria-label="Company"><button type="button" data-co="DLX" aria-pressed="false"><i class="cd" style="background:var(--co-DLX)"></i>Deluxe Taxi</button><button type="button" data-co="DMT" aria-pressed="false"><i class="cd" style="background:var(--co-DMT)"></i>Direct Medical</button><button type="button" data-co="WAV" aria-pressed="false"><i class="cd" style="background:var(--co-WAV)"></i>WAV</button></div>
       <select class="q" id="quarter" aria-label="Quarter"></select></div>
     </div>
 
@@ -255,7 +259,7 @@ td.note{color:var(--muted);max-width:240px}
       </div>
       <div class="tbl"><table class="stk"><thead><tr><th>Date</th><th>Driver</th><th>Reason</th><th>Tickets</th><th>Note</th><th>Added by</th><th></th></tr></thead><tbody id="logRows"></tbody></table></div>
     </section>
-    <div class="foot">Driver lists from the DLX and DMT Lytx calculators · Deluxe Taxi and Direct Medical are ranked separately · each ticket is one entry into the end-of-quarter drawing.</div>
+    <div class="foot">Driver lists from the DLX and DMT Lytx calculators · Deluxe Taxi, Direct Medical and WAV are ranked separately · each ticket is one entry into the end-of-quarter drawing.</div>
   </main>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -265,8 +269,8 @@ td.note{color:var(--muted);max-width:240px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let DRIVERS = {DLX:[], DMT:[]};
-const COS = {DLX:'Deluxe Taxi', DMT:'Direct Medical Transport'};
+let DRIVERS = {DLX:[], DMT:[], WAV:[]};
+const COS = {DLX:'Deluxe Taxi', DMT:'Direct Medical Transport', WAV:'WAV'};
 
 // once:true = should only be earned once per quarter (warns on a repeat)
 const CATS = [
@@ -323,6 +327,7 @@ const tallyFor = q => { const t = {}; coEntries().filter(e => e.quarter === q).f
 function renderDrivers(){
   const q = $('dsearch').value.trim().toLowerCase();
   const tally = tallyFor(quarter);
+  if (!DRIVERS[company].length && !q) { $('drivers').innerHTML = `<span class="eyebrow" style="padding:8px 4px">No ${esc(COS[company])} drivers yet. Type a name in the search box to add one.</span>`; return; }
   const list = DRIVERS[company].filter(d => !q || d.toLowerCase().includes(q));
   $('drivers').innerHTML = list.length ? list.map(d => `<button type="button" class="dchip" data-d="${esc(d)}" aria-pressed="${sel.driver===d}">${esc(d)}${tally[d] ? `<span class="c">${tally[d]}</span>` : ''}</button>`).join('')
     : `<span class="eyebrow" style="padding:8px 4px">No driver matches "${esc(q)}"</span>${db && q.length > 2 ? `<button type="button" class="btn" id="addDriver"><i class="ph-bold ph-plus"></i>Add "${esc($('dsearch').value.trim())}" to ${esc(COS[company])}</button>` : ''}`;
@@ -400,7 +405,7 @@ function renderQuarters(){
   const qs = new Set([curQ, ...entries.map(e => e.quarter)]);
   $('quarter').innerHTML = [...qs].sort().reverse().map(q => `<option value="${esc(q)}"${q===quarter?' selected':''}>${esc(qLabel(q))}${q===curQ?' (current)':''}</option>`).join('');
 }
-function renderCo(){ [...$('coSeg').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.co === company)); $('headEyebrow').textContent = COS[company] + ' · Excellence rewards · Phase 1'; }
+function renderCo(){ document.documentElement.style.setProperty('--co', 'var(--co-' + company + ')'); [...$('coSeg').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.co === company)); $('headEyebrow').textContent = COS[company] + ' · Excellence rewards · Phase 1'; }
 function renderData(){ renderCo(); renderQuarters(); renderStats(); renderBoard(); renderLog(); renderDrivers(); renderSummary(); }
 
 // ---------- events ----------
@@ -457,7 +462,7 @@ async function fetchAll(table, cols, order){
 }
 async function loadDrivers(){
   const rows = await fetchAll('reward_drivers', 'company,name', 'name');
-  DRIVERS = {DLX:[], DMT:[]};
+  DRIVERS = {DLX:[], DMT:[], WAV:[]};
   rows.forEach(r => { if (DRIVERS[r.company]) DRIVERS[r.company].push(String(r.name)); });
 }
 async function loadTickets(){
