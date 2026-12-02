@@ -141,6 +141,10 @@
                     <i class="ph-bold ph-wrench text-[17px] opacity-75 group-hover:opacity-100"></i>
                     <span class="ml-2.5 text-[13px] font-medium hidden md:block">Repair Tracker</span>
                 </a>
+                <a href="/driver-tickets.html" data-tool="tickets" class="quick-launch-item w-full flex items-center justify-center md:justify-start p-2 rounded-md hover:bg-gray-100 text-gray-700 hover:text-black transition-colors group">
+                    <i class="ph-bold ph-ticket text-[17px] opacity-75 group-hover:opacity-100"></i>
+                    <span class="ml-2.5 text-[13px] font-medium hidden md:block">Driver Tickets</span>
+                </a>
                               <a href="/trip-reconciler.html" data-tool="brokers" class="quick-launch-item w-full flex items-center justify-center md:justify-start p-2 rounded-md hover:bg-gray-100 text-gray-700 hover:text-black transition-colors group">
                     <i class="ph-bold ph-handshake text-[17px] opacity-75 group-hover:opacity-100"></i>
                     <span class="ml-2.5 text-[13px] font-medium hidden md:block">Trip Reconciler</span>
@@ -2144,6 +2148,7 @@
         { id:'balances',  label:'Account Balances',         icon:'ph-wallet',             group:'Tools', url:'/balances.html',         defaultRoles:['admin','jay','dispatcher','finance'] },
         { id:'finance',   label:'Financial Dash',           icon:'ph-chart-line-up',      group:'Tools', url:'/financialdashboard',    defaultRoles:['admin','finance','management','jay'] },
         { id:'repair',    label:'Repair Tracker',           icon:'ph-wrench',             group:'Tools', url:'/repair-tracker.html',   defaultRoles:['admin','jay','maintenance','dispatcher'] },
+        { id:'tickets',   label:'Driver Tickets',           icon:'ph-ticket',             group:'Tools', url:'/driver-tickets.html',   defaultRoles:['admin','jay','dispatcher','management'] },
         { id:'zones',     label:'Zone Map',                 icon:'ph-map-trifold',        group:'Tools', url:'/zone-map.html',         defaultRoles:['admin','jay','dispatcher','driver','management'] },
         { id:'drivers',   label:'Driver Directory',         icon:'ph-steering-wheel',     group:'Tools', url:'/drivers.html',          defaultRoles:['admin','dispatcher','jay','management'] },
         { id:'brokers',   label:'Trip Reconciler',          icon:'ph-handshake',          group:'Tools', url:'/trip-reconciler.html',  defaultRoles:['admin','dispatcher','jay','finance','management'] },
